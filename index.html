@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام تحليل الباندات</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #0f0f0f;
+      color: white;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: auto;
+    }
+
+    .title {
+      margin-bottom: 25px;
+    }
+
+    .title h1 {
+      font-size: 34px;
+      margin-bottom: 10px;
+    }
+
+    .title p {
+      color: #999;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2b2b2b;
+      border-radius: 20px;
+      padding: 20px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 550px;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 15px;
+      padding: 15px;
+      color: white;
+      resize: none;
+      outline: none;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    button {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    .analyze {
+      background: white;
+      color: black;
+    }
+
+    .copy {
+      background: #2f2f2f;
+      color: white;
+    }
+
+    button:hover {
+      opacity: 0.85;
+    }
+
+    .results {
+      max-height: 700px;
+      overflow-y: auto;
+      margin-top: 15px;
+    }
+
+    .user-card {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+
+    .user-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .user-id {
+      font-size: 17px;
+      font-weight: bold;
+    }
+
+    .total {
+      background: white;
+      color: black;
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-weight: bold;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      background: #1b1b1b;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .empty {
+      text-align: center;
+      color: #666;
+      padding: 80px 20px;
+      border: 1px dashed #444;
+      border-radius: 20px;
+    }
+
+    @media(max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      textarea {
+        height: 400px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <div class="title" style="display:flex;align-items:center;gap:15px;">
+      <img src="icon boleto.avif" style="width:70px;height:70px;border-radius:18px;object-fit:cover;border:1px solid #333;">
+      <div>
+      <h1>نظام تحليل الباندات</h1>
+      <p>الصق السجل وسيتم احتساب الكلمات المطلوبة لكل شخص تلقائياً</p>
+      </div>
+    </div>
+
+    <div class="grid">
+
+      <div class="card">
+        <h2>إدخال السجل</h2>
+
+        <textarea id="input" placeholder="الصق سجل الباندات هنا..."></textarea>
+
+        <div class="buttons">
+          <button class="analyze" onclick="analyzeText()">تحليل السجل</button>
+          <button class="copy" onclick="copyReport()">نسخ التقرير</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>النتائج</h2>
+
+        <div class="results" id="results">
+          <div class="empty">
+            لا يوجد نتائج حالياً
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:15px; padding:15px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:bold;">
+            <span>المجموع الكلي</span>
+            <span id="grandTotal">0</span>
+          </div>
+        </div>
+        </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    const keywords = [
+      '14يوم',
+      '14 يوم',
+      '30يوم',
+      '30 يوم',
+      'نهائي',
+      '6000',
+      '8000',
+      '10000'
+    ];
+
+    let totalCounts = {};
+
+    function analyzeText() {
+      const text = document.getElementById('input').value;
+
+      totalCounts = {};
+
+      keywords.forEach(keyword => {
+        const regex = new RegExp(keyword, 'gi');
+        const matches = text.match(regex);
+
+        totalCounts[keyword] = matches ? matches.length : 0;
+      });
+
+      renderResults();
+    }
+
+    function renderResults() {
+      const resultsDiv = document.getElementById('results');
+      const grandTotal = document.getElementById('grandTotal');
+
+      let html = '';
+      let total = 0;
+
+      keywords.forEach(keyword => {
+        total += totalCounts[keyword] || 0;
+
+        html += `
+          <div class="user-card">
+            <div class="user-top">
+              <div class="user-id">${keyword}</div>
+              <div class="total">${totalCounts[keyword]}</div>
+            </div>
+          </div>
+        `;
+      });
+
+      resultsDiv.innerHTML = html;
+      if (grandTotal) {
+        grandTotal.textContent = total;
+      }
+    }
+
+    function copyReport() {
+      let report = 'نتائج التحليل:';
+
+      keywords.forEach(keyword => {
+        report += `${keyword} : ${totalCounts[keyword] || 0}
+`;
+      });
+
+      navigator.clipboard.writeText(report);
+      alert('تم نسخ التقرير');
+    }
+  </script>
+
+
+
+  <div class="container" style="margin-top:40px;">
+
+    <div class="title">
+      <h1>مولد نماذج الجرد</h1>
+      <p>أدخل الأيديات والأرقام وسيتم إنشاء النماذج تلقائياً</p>
+    </div>
+
+    <div class="grid">
+
+      <div class="card">
+        <h2>الإعدادات</h2>
+
+        <label style="display:block;margin-top:15px;margin-bottom:8px;">نوع الرتبة</label>
+
+        <select id="rankType" style="width:100%;padding:10px;border-radius:10px;background:#111;color:white;border:1px solid #333;outline:none;">
+          <option value="plus">مشرف+</option>
+          <option value="normal">مشرف</option>
+        </select>
+
+        <label style="display:block;margin-top:20px;margin-bottom:8px;">الأيديات</label>
+
+        <textarea id="idsInput" placeholder="كل ID بسطر"></textarea>
+
+        <div class="buttons">
+          <button class="analyze" onclick="buildTable()">إنشاء الجدول</button>
+          <button class="copy" onclick="copyForms()">نسخ النماذج</button>
+        </div>
+  <div id="tableContainer"></div>
+  <h2>📂 استرجاع النماذج</h2>
+
+  <select id="savedSelect"
+    style="width:100%;padding:12px;border-radius:10px;background:#111;color:white;border:1px solid #333;margin-top:10px;">
+  </select>
+
+  <button onclick="loadSavedList()" class="copy" style="margin-top:10px;width:100%;">
+    عرض المحفوظات
+  </button>
+
+  <button onclick="showSelected()" class="analyze" style="margin-top:10px;width:100%;">
+    استرجاع
+  </button>
+</div>
+
+<!-- مربع العرض يسار -->
+<div class="card" style="margin-top:20px;">
+  <h2>📌 النموذج المسترجع</h2>
+  <div id="restoredView"></div>
+</div>
+        <textarea id="tableContainer" style="margin-top:20px;"></textarea>
+      </div>
+
+<div id="outputForms" style="margin-top:15px;"></div>      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    const rankType = document.getElementById('rankType');
+    const compensationBox = document.getElementById('compensationBox');
+
+    rankType.addEventListener('change', () => {
+      compensationBox.style.display = rankType.value === 'plus' ? 'block' : 'none';
+    });
+
+    function buildTable() {
+const ids = document.getElementById('idsInput').value
+  .split('\n')
+  .map(x => x.trim())
+  .filter(Boolean)
+  .map(id => id.replace(/[<@!>]/g, ''));
+
+      const rank = document.getElementById('rankType').value;
+      const table = document.getElementById('tableContainer');
+
+      let html = '';
+
+      ids.forEach((id, index) => {
+        html += `
+          <div style="background:#111;border:1px solid #333;padding:12px;border-radius:14px;margin-bottom:8px;">
+            <div style="margin-bottom:8px;font-weight:bold;font-size:15px;">&lt;@${id}&gt;</div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">
+
+              <div>
+                <div style="margin-bottom:5px;font-size:13px;color:#aaa;">الباندات</div>
+                <input type="number" placeholder="0" class="banInput" data-index="${index}"
+                style="width:100%;padding:10px;border-radius:10px;background:#1a1a1a;color:white;border:1px solid #333;outline:none;font-size:16px;">
+              </div>
+
+              <div>
+                <div style="margin-bottom:5px;font-size:13px;color:#aaa;">فك الباندات</div>
+                <input type="number" placeholder="0" class="unbanInput" data-index="${index}"
+                style="width:100%;padding:10px;border-radius:10px;background:#1a1a1a;color:white;border:1px solid #333;outline:none;font-size:16px;">
+              </div>
+
+              ${rank === 'plus' ? `
+              <div>
+                <div style="margin-bottom:5px;font-size:13px;color:#aaa;">التعويض</div>
+                <input type="number" placeholder="0" class="compInput" data-index="${index}"
+                style="width:100%;padding:10px;border-radius:10px;background:#1a1a1a;color:white;border:1px solid #333;outline:none;font-size:16px;">
+              </div>
+              ` : ''}
+
+            </div>
+          </div>
+        `;
+      });
+
+      table.innerHTML = html;
+    }
+
+    function generateForms() {
+const ids = document.getElementById('idsInput').value
+  .split('\n')
+  .map(x => x.trim())
+  .filter(Boolean)
+  .map(id => id.replace(/[<@!>]/g, ''));
+
+      const rank = document.getElementById('rankType').value;
+
+      const banInputs = document.querySelectorAll('.banInput');
+      const unbanInputs = document.querySelectorAll('.unbanInput');
+      const compInputs = document.querySelectorAll('.compInput');
+
+      let result = '';
+
+      ids.forEach((id, index) => {
+        const bans = banInputs[index]?.value || 0;
+        const unbans = unbanInputs[index]?.value || 0;
+        const comp = compInputs[index]?.value || 0;
+
+        if (rank === 'plus') {
+          result += `**جرد الدورات الرقابية لرتبة \`مشرف+\`**
+
+`;
+          result += `> <@${id}>
+`;
+          result += `> التعويض: ${comp}
+`;
+          result += `> الباندات: ${bans}
+`;
+          result += `> فك الباندات: ${unbans}
+
+`;
+        } else {
+          result += `**جرد الدورات الرقابية لرتبة \`مشرف\`**
+
+`;
+          result += `> <@${id}>
+`;
+          result += `> الباندات: ${bans}
+`;
+          result += `> فك الباندات: ${unbans}
+
+`;
+        }
+      });
+
+      document.getElementById('outputForms').value = result;
+    }
+
+    function copyForms() {
+      generateForms();
+      const output = document.getElementById('outputForms').value;
+
+      if (!output) {
+        alert('لا يوجد نموذج');
+        return;
+      }
+
+      navigator.clipboard.writeText(output);
+      alert('تم نسخ النماذج');
+    }
+    const API_URL = "http://localhost:3000";
+
+let savedDataCache = [];
+
+/* 📂 تحميل كل المحفوظات داخل القائمة */
+async function loadSavedList() {
+
+  const res = await fetch(`${API_URL}/saves`);
+  const data = await res.json();
+
+  savedDataCache = data;
+
+  const select = document.getElementById("savedSelect");
+  select.innerHTML = "";
+
+  data.forEach((item, index) => {
+
+    if (item.type !== "table") return;
+
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = item.name;
+
+    select.appendChild(option);
+  });
+}
+
+/* 🔁 عرض المختار */
+function showSelected() {
+
+  const index = document.getElementById("savedSelect").value;
+  const item = savedDataCache[index];
+
+  if (!item) return;
+
+  const data = item.data;
+
+  let html = "";
+
+  data.forEach(row => {
+
+    html += `
+      <div style="
+        background:#111;
+        border:1px solid #333;
+        padding:12px;
+        border-radius:12px;
+        margin-top:10px;
+      ">
+        <div><b>&lt;@${row.id}&gt;</b></div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;">
+          <div>الباندات: ${row.bans}</div>
+          <div>فك: ${row.unbans}</div>
+          <div>تعويض: ${row.comp}</div>
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById("restoredView").innerHTML = html;
+}
+  </script>
+
+</body>
+</html>
